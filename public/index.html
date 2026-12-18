@@ -9,6 +9,7 @@
   body { margin:0; background:#000; color:#fff; font-family:sans-serif; display:flex; height:100vh; }
   #lado { width:180px; border-right:1px solid #333; padding:12px; }
   #logo { width:32px; height:32px; background:#fff; margin-bottom:16px; }
+  #quem { font-size:14px; color:#aaa; margin-bottom:12px; }
   .sala { padding:8px; cursor:pointer; border-radius:6px; }
   .sala:hover, .sala.ativa { background:#222; }
   #centro { flex:1; display:flex; flex-direction:column; }
@@ -17,12 +18,24 @@
   input { background:#111; color:#fff; border:1px solid #333; padding:8px; border-radius:6px; }
   #texto { flex:1; }
   button { background:#fff; color:#000; border:0; padding:8px 14px; border-radius:6px; cursor:pointer; }
+  #login { position:fixed; inset:0; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; }
+  #erro { color:#ff6b6b; min-height:20px; font-size:14px; }
 </style>
 </head>
 <body>
+<div id="login">
+  <div id="logo"></div>
+  <div>Escolha seu nome para entrar</div>
+  <form id="formLogin" style="display:flex;gap:8px">
+    <input id="nome" maxlength="20" placeholder="Seu nome" autocomplete="off">
+    <button>Entrar</button>
+  </form>
+  <div id="erro"></div>
+</div>
+
 <div id="lado">
   <div id="logo"></div>
-  <input id="apelido" value="Visitante" style="width:140px;margin-bottom:12px">
+  <div id="quem"></div>
   <div class="sala ativa" data-sala="geral"># geral</div>
   <div class="sala" data-sala="jogos"># jogos</div>
   <div class="sala" data-sala="musica"># música</div>
@@ -38,17 +51,41 @@
 <script>
   const socket = io();
   const msgs = document.getElementById('msgs');
-  const apelido = document.getElementById('apelido');
+  const login = document.getElementById('login');
+  const erro = document.getElementById('erro');
+  const quem = document.getElementById('quem');
   let sala = 'geral';
+  let meuNome = '';
 
-  function entrar(nova) {
-    sala = nova;
-    msgs.innerHTML = '';
-    document.querySelectorAll('.sala').forEach(s => s.classList.toggle('ativa', s.dataset.sala === nova));
-    socket.emit('entrar', { sala, apelido: apelido.value || 'Visitante' });
+  function entrar(novaSala, nome) {
+    socket.emit('entrar', { sala: novaSala, apelido: nome }, (r) => {
+      if (r.ok) {
+        sala = novaSala;
+        meuNome = r.apelido;
+        quem.textContent = 'Você: ' + meuNome;
+        login.style.display = 'none';
+        document.querySelectorAll('.sala').forEach(s => s.classList.toggle('ativa', s.dataset.sala === novaSala));
+      } else {
+        erro.textContent = r.erro;
+        login.style.display = 'flex';
+      }
+    });
   }
 
-  document.querySelectorAll('.sala').forEach(s => s.onclick = () => entrar(s.dataset.sala));
+  document.getElementById('formLogin').onsubmit = (e) => {
+    e.preventDefault();
+    erro.textContent = '';
+    entrar(sala, document.getElementById('nome').value);
+  };
+
+  document.querySelectorAll('.sala').forEach(s => s.onclick = () => {
+    if (!meuNome || s.dataset.sala === sala) return;
+    msgs.innerHTML = '';
+    entrar(s.dataset.sala, meuNome);
+  });
+
+  // se a conexão cair e voltar, entra de novo com o mesmo nome
+  socket.on('connect', () => { if (meuNome) entrar(sala, meuNome); });
 
   socket.on('mensagem', (m) => {
     const d = document.createElement('div');
@@ -61,11 +98,9 @@
   document.getElementById('form').onsubmit = (e) => {
     e.preventDefault();
     const t = document.getElementById('texto');
-    if (t.value.trim()) socket.emit('mensagem', t.value);
+    if (meuNome && t.value.trim()) socket.emit('mensagem', t.value);
     t.value = '';
   };
-
-  entrar('geral');
 </script>
 </body>
 </html>
