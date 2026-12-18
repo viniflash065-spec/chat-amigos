@@ -1,4 +1,4 @@
-so', texto: nome + ' entrou', hora: Date.now() });
+', texto: nome + ' entrou', hora: Date.now() });
     responder({ ok: true, apelido: nome });
   });
 const express = require('express');
@@ -48,4 +48,4 @@ io.on('connection', (socket) => {
 });
 
 const porta = process.env.PORT || 3000;
-server.listen(porta, () => console.log('Rodando na porta ' + porta));
+server.listen(porta, () => console.log('Rodando na porta ' + porta))
