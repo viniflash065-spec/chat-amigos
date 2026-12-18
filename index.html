@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat entre amigos</title>
+<meta name="description" content="Um chat simples para conversar com os amigos.">
+<style>
+  body { margin:0; background:#000; color:#fff; font-family:sans-serif; display:flex; height:100vh; }
+  #lado { width:180px; border-right:1px solid #333; padding:12px; }
+  #logo { width:32px; height:32px; background:#fff; margin-bottom:16px; }
+  .sala { padding:8px; cursor:pointer; border-radius:6px; }
+  .sala:hover, .sala.ativa { background:#222; }
+  #centro { flex:1; display:flex; flex-direction:column; }
+  #msgs { flex:1; overflow-y:auto; padding:12px; }
+  #form { display:flex; gap:8px; padding:12px; border-top:1px solid #333; }
+  input { background:#111; color:#fff; border:1px solid #333; padding:8px; border-radius:6px; }
+  #texto { flex:1; }
+  button { background:#fff; color:#000; border:0; padding:8px 14px; border-radius:6px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div id="lado">
+  <div id="logo"></div>
+  <input id="apelido" value="Visitante" style="width:140px;margin-bottom:12px">
+  <div class="sala ativa" data-sala="geral"># geral</div>
+  <div class="sala" data-sala="jogos"># jogos</div>
+  <div class="sala" data-sala="musica"># música</div>
+</div>
+<div id="centro">
+  <div id="msgs"></div>
+  <form id="form">
+    <input id="texto" placeholder="Escreva uma mensagem" autocomplete="off">
+    <button>Enviar</button>
+  </form>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+  const msgs = document.getElementById('msgs');
+  const apelido = document.getElementById('apelido');
+  let sala = 'geral';
+
+  function entrar(nova) {
+    sala = nova;
+    msgs.innerHTML = '';
+    document.querySelectorAll('.sala').forEach(s => s.classList.toggle('ativa', s.dataset.sala === nova));
+    socket.emit('entrar', { sala, apelido: apelido.value || 'Visitante' });
+  }
+
+  document.querySelectorAll('.sala').forEach(s => s.onclick = () => entrar(s.dataset.sala));
+
+  socket.on('mensagem', (m) => {
+    const d = document.createElement('div');
+    const hora = new Date(m.hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    d.textContent = hora + ' ' + m.apelido + ': ' + m.texto;
+    msgs.appendChild(d);
+    msgs.scrollTop = msgs.scrollHeight;
+  });
+
+  document.getElementById('form').onsubmit = (e) => {
+    e.preventDefault();
+    const t = document.getElementById('texto');
+    if (t.value.trim()) socket.emit('mensagem', t.value);
+    t.value = '';
+  };
+
+  entrar('geral');
+</script>
+</body>
+</html>
